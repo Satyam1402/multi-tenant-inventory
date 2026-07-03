@@ -31,4 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'shipping' => [
+        'url' => env('SHIPPING_PROVIDER_URL', 'https://shipping-provider.test/api/shipments'),
+        'timeout' => env('SHIPPING_PROVIDER_TIMEOUT', 5),
+        'retry_times' => env('SHIPPING_PROVIDER_RETRY_TIMES', 3),
+        'retry_delay_ms' => env('SHIPPING_PROVIDER_RETRY_DELAY_MS', 1000),
+    ],
+
 ];

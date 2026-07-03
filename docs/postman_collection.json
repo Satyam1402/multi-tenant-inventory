@@ -1,0 +1,304 @@
+{
+  "info": {
+    "name": "Multi-Tenant Inventory Management System",
+    "description": "REST API for a multi-tenant inventory/order management system with JWT auth, role-based authorization (Admin/Staff) and per-tenant data isolation. Import this collection, run the 'Login (Admin A)' request first - it automatically stores the token for every other request in this collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "product_id", "value": "1" },
+    { "key": "order_id", "value": "1" },
+    { "key": "tenant_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenant_id\": {{tenant_id}},\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"secret123\",\n  \"role\": \"Staff\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "code": 201,
+              "body": "{\n  \"success\": true,\n  \"message\": \"User registered successfully.\",\n  \"data\": {\n    \"id\": 5,\n    \"tenant_id\": 1,\n    \"name\": \"Jane Doe\",\n    \"email\": \"jane@example.com\",\n    \"role\": \"Staff\"\n  }\n}"
+            },
+            {
+              "name": "422 Validation error",
+              "code": 422,
+              "body": "{\n  \"success\": false,\n  \"message\": \"The given data was invalid.\",\n  \"errors\": {\n    \"email\": [\"The email has already been taken.\"]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login (Admin A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.access_token) {",
+                  "    pm.collectionVariables.set('token', body.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"adminA@example.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"Login successful.\",\n  \"data\": {\n    \"access_token\": \"<jwt>\",\n    \"token_type\": \"Bearer\",\n    \"user\": { \"id\": 1, \"tenant_id\": 1, \"role\": \"Admin\" }\n  }\n}"
+            },
+            {
+              "name": "401 Invalid credentials",
+              "code": 401,
+              "body": "{\n  \"success\": false,\n  \"message\": \"Invalid credentials.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Login (Staff A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.access_token) {",
+                  "    pm.collectionVariables.set('token', body.data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"staffA@example.com\",\n  \"password\": \"password\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/me", "host": ["{{base_url}}"], "path": ["me"] }
+          },
+          "response": [
+            { "name": "200 OK", "code": 200, "body": "{\n  \"success\": true,\n  \"data\": { \"id\": 1, \"tenant_id\": 1, \"role\": \"Admin\" }\n}" },
+            { "name": "401 Unauthenticated", "code": 401, "body": "{\n  \"success\": false,\n  \"message\": \"Unauthenticated.\",\n  \"errors\": null\n}" }
+          ]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/refresh", "host": ["{{base_url}}"], "path": ["refresh"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
+          },
+          "response": [
+            { "name": "200 OK", "code": 200, "body": "{\n  \"success\": true,\n  \"message\": \"Logged out successfully.\"\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List Products (filter/sort/paginate)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/products?name=&status=&min_price=&max_price=&sort=price&direction=desc&per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["products"],
+              "query": [
+                { "key": "name", "value": "", "description": "partial match" },
+                { "key": "status", "value": "", "description": "1 or 0" },
+                { "key": "min_price", "value": "" },
+                { "key": "max_price", "value": "" },
+                { "key": "sort", "value": "price", "description": "price | created_at | name" },
+                { "key": "direction", "value": "desc", "description": "asc | desc" },
+                { "key": "per_page", "value": "15" }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"Products retrieved successfully.\",\n  \"data\": {\n    \"products\": [ { \"id\": 1, \"tenant_id\": 1, \"name\": \"Laptop\", \"sku\": \"LAP-001\", \"price\": 55000, \"stock\": 20, \"status\": true } ],\n    \"pagination\": { \"total\": 1, \"per_page\": 15, \"current_page\": 1, \"last_page\": 1 }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Product",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["products", "{{product_id}}"] }
+          },
+          "response": [
+            { "name": "404 Not found / other tenant", "code": 404, "body": "{\n  \"success\": false,\n  \"message\": \"Product not found.\",\n  \"errors\": null\n}" }
+          ]
+        },
+        {
+          "name": "Create Product (Admin only)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Laptop\",\n  \"sku\": \"LAP-100\",\n  \"description\": \"15-inch business laptop\",\n  \"price\": 999.99,\n  \"stock\": 10,\n  \"status\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/products", "host": ["{{base_url}}"], "path": ["products"] }
+          },
+          "response": [
+            { "name": "201 Created", "code": 201, "body": "{\n  \"success\": true,\n  \"message\": \"Product created successfully.\",\n  \"data\": { \"id\": 10, \"sku\": \"LAP-100\", \"stock\": 10, \"status\": true }\n}" },
+            { "name": "403 Forbidden (Staff)", "code": 403, "body": "{\n  \"success\": false,\n  \"message\": \"You do not have permission to perform this action.\"\n}" },
+            { "name": "422 Duplicate SKU for tenant", "code": 422, "body": "{\n  \"success\": false,\n  \"message\": \"The given data was invalid.\",\n  \"errors\": { \"sku\": [\"This SKU is already in use for your tenant.\"] }\n}" }
+          ]
+        },
+        {
+          "name": "Update Product (Admin only)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"price\": 899.99,\n  \"stock\": 15\n}" },
+            "url": { "raw": "{{base_url}}/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["products", "{{product_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Product (Admin only)",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{base_url}}/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["products", "{{product_id}}"] }
+          },
+          "response": [
+            { "name": "200 OK", "code": 200, "body": "{\n  \"success\": true,\n  \"message\": \"Product deleted successfully.\",\n  \"data\": null\n}" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "List Orders",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/orders?status=&direction=desc&per_page=15",
+              "host": ["{{base_url}}"],
+              "path": ["orders"],
+              "query": [
+                { "key": "status", "value": "", "description": "Pending | Confirmed | Cancelled" },
+                { "key": "direction", "value": "desc" },
+                { "key": "per_page", "value": "15" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Order",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/orders/{{order_id}}", "host": ["{{base_url}}"], "path": ["orders", "{{order_id}}"] }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Order (Admin & Staff)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body && body.data && body.data.id) {",
+                  "    pm.collectionVariables.set('order_id', body.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"product_id\": {{product_id}}, \"quantity\": 2 }\n  ]\n}"
+            },
+            "url": { "raw": "{{base_url}}/orders", "host": ["{{base_url}}"], "path": ["orders"] }
+          },
+          "response": [
+            { "name": "201 Created", "code": 201, "body": "{\n  \"success\": true,\n  \"message\": \"Order created successfully.\",\n  \"data\": { \"id\": 1, \"order_number\": \"ORD-20260703-ABC123\", \"status\": \"Pending\", \"total\": 1999.98 }\n}" },
+            { "name": "404 Product belongs to another tenant", "code": 404, "body": "{\n  \"success\": false,\n  \"message\": \"One or more products were not found.\",\n  \"errors\": null\n}" },
+            { "name": "422 Insufficient stock", "code": 422, "body": "{\n  \"success\": false,\n  \"message\": \"Insufficient stock for product 'Laptop' (SKU: LAP-100). Available: 1, requested: 5.\",\n  \"errors\": null\n}" }
+          ]
+        },
+        {
+          "name": "Confirm Order (Admin only)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{base_url}}/orders/{{order_id}}/confirm", "host": ["{{base_url}}"], "path": ["orders", "{{order_id}}", "confirm"] }
+          },
+          "response": [
+            { "name": "200 OK - shipping succeeded", "code": 200, "body": "{\n  \"success\": true,\n  \"message\": \"Order confirmed successfully.\",\n  \"data\": { \"status\": \"Confirmed\", \"shipping_status\": \"shipped\" }\n}" },
+            { "name": "200 OK - shipping failed (order still confirmed)", "code": 200, "body": "{\n  \"success\": true,\n  \"message\": \"Order confirmed successfully.\",\n  \"data\": { \"status\": \"Confirmed\", \"shipping_status\": \"failed\" }\n}" },
+            { "name": "403 Forbidden (Staff)", "code": 403, "body": "{\n  \"success\": false,\n  \"message\": \"You do not have permission to perform this action.\"\n}" },
+            { "name": "422 Not Pending", "code": 422, "body": "{\n  \"success\": false,\n  \"message\": \"Only pending orders can be confirmed. Current status: Confirmed.\",\n  \"errors\": null\n}" }
+          ]
+        },
+        {
+          "name": "Cancel Order (Admin only)",
+          "request": {
+            "method": "PATCH",
+            "url": { "raw": "{{base_url}}/orders/{{order_id}}/cancel", "host": ["{{base_url}}"], "path": ["orders", "{{order_id}}", "cancel"] }
+          },
+          "response": [
+            { "name": "200 OK", "code": 200, "body": "{\n  \"success\": true,\n  \"message\": \"Order cancelled successfully.\",\n  \"data\": { \"status\": \"Cancelled\" }\n}" },
+            { "name": "422 Already cancelled", "code": 422, "body": "{\n  \"success\": false,\n  \"message\": \"This order has already been cancelled.\",\n  \"errors\": null\n}" }
+          ]
+        }
+      ]
+    }
+  ]
+}
